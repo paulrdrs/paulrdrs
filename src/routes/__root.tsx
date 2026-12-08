@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 import { NotFoundPage } from "../components/NotFoundPage"
+import { savedEditsGateScript } from "../editor/savedEditsGate"
 import { profile } from "../profile"
 import stylesheetUrl from "../styles.css?url"
 
@@ -33,7 +34,8 @@ export const Route = createRootRoute({
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "stylesheet", href: stylesheetUrl }
-    ]
+    ],
+    scripts: [{ children: savedEditsGateScript }]
   }),
   notFoundComponent: NotFound,
   shellComponent: RootDocument

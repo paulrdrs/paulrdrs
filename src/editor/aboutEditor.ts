@@ -11,7 +11,10 @@ import {
   EditorSelection,
   EditorState,
   type Extension,
-  RangeSetBuilder
+  Facet,
+  RangeSetBuilder,
+  StateEffect,
+  StateField
 } from "@codemirror/state"
 import {
   Decoration,
@@ -29,14 +32,8 @@ import {
 } from "@codemirror/view"
 import { styleTags, Tag, tags } from "@lezer/highlight"
 import { MarkdownParser } from "@lezer/markdown"
-import {
-  type CodeMirrorV,
-  type ExParams,
-  getCM,
-  Vim,
-  vim
-} from "@replit/codemirror-vim"
-import { portraitMarkdown } from "../about/aboutDocument"
+import { type CodeMirrorV, getCM, Vim, vim } from "@replit/codemirror-vim"
+import { aboutFileName, portraitMarkdown } from "../about/aboutDocument"
 import type { EditorMode, EditorStatus } from "./editorStatus"
 
 export type EditorPortrait = {
@@ -50,15 +47,35 @@ export type EditorPortrait = {
 type AboutEditorOptions = {
   document: string
   onStatusChange: (status: EditorStatus) => void
+  onWrite: (contents: string) => void
   panelContainer: HTMLElement
   parent: HTMLElement
   portrait: EditorPortrait
 }
 
-const initialDocuments = new WeakMap<EditorView, string>()
+// Where :w sends the document. The ex command is defined once for every
+// editor, so each editor's handler travels in its state.
+const writeHandlers = Facet.define<(contents: string) => void>()
+
+// The document as of the last :w, so the status line can show "[+]" for
+// changes since.
+const markWritten = StateEffect.define<string>()
+
+const writtenDocument = StateField.define<string>({
+  create: (state) => state.doc.toString(),
+  update: (written, transaction) => {
+    for (const effect of transaction.effects) {
+      if (effect.is(markWritten)) {
+        return effect.value
+      }
+    }
+
+    return written
+  }
+})
 
 const isModified = (view: EditorView) =>
-  view.state.doc.toString() !== initialDocuments.get(view)
+  view.state.doc.toString() !== view.state.field(writtenDocument)
 
 // Markdown tags heading marks like list and link marks; give "#" its own tag
 // so it can be orange, as in gruvbox's markdown syntax colors.
@@ -145,6 +162,13 @@ const gruvboxTheme = EditorView.theme({
     textDecoration: "underline",
     textUnderlineOffset: "4px"
   },
+  // The command line sits in the page's status area, so it takes the page's
+  // colors rather than CodeMirror's default light gray panel.
+  ".cm-panels": {
+    backgroundColor: "transparent",
+    color: "inherit"
+  },
+  ".cm-panels-bottom": { borderTop: "none" },
   ".cm-fat-cursor": {
     background: "var(--color-fg) !important",
     color: "var(--color-bg) !important",
@@ -404,38 +428,40 @@ Vim.mapCommand("gx", "action", "openLinkUnderCursor", {}, { context: "normal" })
 
 const showMessage = (codeMirror: CodeMirrorV, message: string) => {
   const element = document.createElement("span")
-  element.className = "text-red"
   element.textContent = message
   codeMirror.openNotification(element, { bottom: true, duration: 5000 })
 }
 
-const hasBang = (params: ExParams) => params.input.includes("!")
+export const quitMessage = "Close the tab to quit."
 
-const refuseWrite = (codeMirror: CodeMirrorV, params: ExParams) => {
-  showMessage(
-    codeMirror,
-    hasBang(params)
-      ? `E212: Can't open file for writing`
-      : `E45: 'readonly' option is set (add ! to override)`
-  )
-}
-
-const refuseQuit = (codeMirror: CodeMirrorV, params: ExParams) => {
+// Ex commands play along rather than fail: :w writes, answers the way vim
+// does, and clears "[+]".
+const writeFile = (codeMirror: CodeMirrorV) => {
   const view: unknown = codeMirror.cm6
-  const modified = view instanceof EditorView && isModified(view)
 
+  if (!(view instanceof EditorView)) {
+    return
+  }
+
+  const contents = view.state.doc.toString()
+  const bytes = new TextEncoder().encode(contents).length
+
+  for (const handleWrite of view.state.facet(writeHandlers)) {
+    handleWrite(contents)
+  }
+  view.dispatch({ effects: markWritten.of(contents) })
   showMessage(
     codeMirror,
-    modified && !hasBang(params)
-      ? "E37: No write since last change (add ! to override)"
-      : "This is a website. Close the tab to quit."
+    `"${aboutFileName}" ${view.state.doc.lines}L, ${bytes}B written`
   )
 }
 
-Vim.defineEx("write", "w", refuseWrite)
-Vim.defineEx("wq", "wq", refuseWrite)
-Vim.defineEx("xit", "x", refuseWrite)
-Vim.defineEx("quit", "q", refuseQuit)
+const quit = (codeMirror: CodeMirrorV) => showMessage(codeMirror, quitMessage)
+
+Vim.defineEx("write", "w", writeFile)
+Vim.defineEx("wq", "wq", writeFile)
+Vim.defineEx("xit", "x", writeFile)
+Vim.defineEx("quit", "q", quit)
 
 // The vim plugin types its event payloads loosely, so check the shape here.
 const readModeChange = (event: unknown) => {
@@ -496,6 +522,7 @@ const cursorBlinkRate = () =>
 export const createAboutEditor = ({
   document: initialDocument,
   onStatusChange,
+  onWrite,
   panelContainer,
   parent,
   portrait
@@ -532,8 +559,14 @@ export const createAboutEditor = ({
     linkUrlPlugin,
     linkClickHandler,
     EditorView.contentAttributes.of({ "aria-label": "about.md" }),
+    writtenDocument,
+    writeHandlers.of(onWrite),
     EditorView.updateListener.of((update) => {
-      if (update.docChanged || update.selectionSet) {
+      const written = update.transactions.some((transaction) =>
+        transaction.effects.some((effect) => effect.is(markWritten))
+      )
+
+      if (update.docChanged || update.selectionSet || written) {
         reportStatus(update.view)
       }
     })
@@ -543,8 +576,6 @@ export const createAboutEditor = ({
     parent,
     state: EditorState.create({ doc: initialDocument, extensions })
   })
-
-  initialDocuments.set(view, initialDocument)
 
   getCM(view)?.on("vim-mode-change", (event: unknown) => {
     const modeChange = readModeChange(event)

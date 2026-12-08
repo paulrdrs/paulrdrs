@@ -3,6 +3,8 @@ import { profile } from "../profile"
 import { createAboutEditor } from "./aboutEditor"
 import { describeStatus, type EditorStatus, insertHint } from "./editorStatus"
 import { type PageElementName, pageElementIds } from "./pageElements"
+import { loadSavedEdits, saveEdits } from "./savedEdits"
+import { revealStaticBuffer } from "./savedEditsGate"
 
 const findPageElement = (name: PageElementName) => {
   const element = document.getElementById(pageElementIds[name])
@@ -48,10 +50,12 @@ const showInsertHint = (editorContent: HTMLElement) => {
 /** Replaces the prerendered buffer with the vim editor. */
 export const mountEditor = () => {
   const staticBuffer = findPageElement("staticBuffer")
+  const original = createAboutDocument()
 
   const view = createAboutEditor({
-    document: createAboutDocument(),
+    document: loadSavedEdits(original) ?? original,
     onStatusChange: createStatusRenderer(),
+    onWrite: (contents) => saveEdits(original, contents),
     panelContainer: findPageElement("commandLine"),
     parent: findPageElement("editor"),
     portrait: profile.portrait
@@ -63,6 +67,7 @@ export const mountEditor = () => {
   for (const link of staticBuffer.querySelectorAll("a")) {
     link.tabIndex = -1
   }
+  revealStaticBuffer()
   showInsertHint(view.contentDOM)
   view.focus()
 

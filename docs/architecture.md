@@ -2,7 +2,8 @@
 
 paulrdrs.com is a single "about me" page. It looks like a vim buffer named
 `about.md`, in the gruvbox palette. On desktop the buffer is a real editor with
-vim keys; edits stay in the visitor's browser and reset on reload.
+vim keys; edits stay in the visitor's browser, and those written with `:w`
+come back on their next visit.
 
 ## Stack
 
@@ -54,8 +55,17 @@ which the editor also uses to update it.
 - Markdown with YAML front matter, highlighted with gruvbox colors.
 - The portrait line shows the dithered image until that line is edited. The
   cursor cannot rest inside the hidden markdown.
-- Ex commands are jokes: `:w`, `:wq`, and `:x` report a read-only file, and
-  `:q` asks the visitor to close the tab.
+- Ex commands play along: `:w`, `:wq`, and `:x` report the file written, as
+  vim does, and clear `[+]`. `:q` asks the visitor to close the tab.
+- Written edits go to the visitor's `localStorage` (`src/editor/savedEdits.ts`)
+  and load on their next visit, so the page looks edited to them alone. They
+  are stored with the document they changed and dropped once the real page
+  changes. Unwritten edits last only for the visit. Phones and screen readers
+  always get the real page.
+- So a visitor with saved edits never glimpses the real page, an inline
+  `<head>` script (`src/editor/savedEditsGate.ts`) hides the static buffer,
+  keeping its space, until the editor mounts, or for at most five seconds if
+  it never does.
 - A plain click on a link URL opens it. Anywhere on a link, Cmd+click on Apple
   platforms or Ctrl+click elsewhere opens it too, and so does `gx` in normal
   mode. Other clicks place the cursor.

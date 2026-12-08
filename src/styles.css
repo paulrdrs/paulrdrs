@@ -98,3 +98,9 @@
   font: inherit;
   outline: none;
 }
+
+/* Hides the real page from a visitor with saved edits until the editor shows
+   them (src/editor/savedEditsGate.ts). The buffer keeps its space. */
+.saved-edits-pending #static-buffer {
+  visibility: hidden;
+}

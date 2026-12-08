@@ -2,9 +2,11 @@ import type { EditorView } from "@codemirror/view"
 import { render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { ProfilePage } from "../components/ProfilePage"
+import { quitMessage } from "./aboutEditor"
 import { insertHint } from "./editorStatus"
 import { mountEditor } from "./mountEditor"
 import { pageElementIds } from "./pageElements"
+import { savedEditsPendingClass } from "./savedEditsGate"
 
 type KeyModifiers = { ctrlKey?: boolean; keyCode?: number }
 
@@ -61,6 +63,7 @@ describe("mountEditor", () => {
   afterEach(() => {
     view?.destroy()
     view = undefined
+    window.localStorage.clear()
     vi.restoreAllMocks()
   })
 
@@ -202,34 +205,78 @@ describe("mountEditor", () => {
     expect(statusText("mode")).toBe("NORMAL")
   })
 
-  it("refuses to write the file", () => {
+  it("writes the file the way vim reports it, clearing [+]", () => {
     render(<ProfilePage />)
     const editor = mountEditor()
     view = editor
 
-    const readonlyMessage = "E45: 'readonly' option is set (add ! to override)"
+    const writtenMessage = () => {
+      const contents = editor.state.doc.toString()
+      const bytes = new TextEncoder().encode(contents).length
 
-    expect(runExCommand(editor, "w")).toBe(readonlyMessage)
-    expect(runExCommand(editor, "wq")).toBe(readonlyMessage)
-    expect(runExCommand(editor, "x")).toBe(readonlyMessage)
-    expect(runExCommand(editor, "w!")).toBe("E212: Can't open file for writing")
+      return `"about.md" ${editor.state.doc.lines}L, ${bytes}B written`
+    }
+
+    pressKey(editor, "x")
+    expect(statusText("fileName")).toBe("about.md [+]")
+
+    expect(runExCommand(editor, "w")).toBe(writtenMessage())
+    expect(statusText("fileName")).toBe("about.md")
+    expect(commandLine().querySelector(".text-red")).toBeNull()
+
+    pressKey(editor, "x")
+    expect(runExCommand(editor, "wq")).toBe(writtenMessage())
+    expect(runExCommand(editor, "x")).toBe(writtenMessage())
+    expect(runExCommand(editor, "w!")).toBe(writtenMessage())
   })
 
-  it("refuses to quit, warning about unsaved edits first", () => {
+  it("shows what the visitor wrote when they come back", () => {
+    const { unmount } = render(<ProfilePage />)
+    const firstVisit = mountEditor()
+
+    pressKey(firstVisit, "x")
+    const edited = firstVisit.state.doc.toString()
+    runExCommand(firstVisit, "w")
+    firstVisit.destroy()
+    unmount()
+
+    // The <head> script hid the real page until the editor took its place.
+    document.documentElement.classList.add(savedEditsPendingClass)
+    render(<ProfilePage />)
+    const nextVisit = mountEditor()
+    view = nextVisit
+
+    expect(nextVisit.state.doc.toString()).toBe(edited)
+    expect(statusText("fileName")).toBe("about.md")
+    expect(document.documentElement).not.toHaveClass(savedEditsPendingClass)
+  })
+
+  it("keeps unwritten edits to the visit", () => {
+    const { unmount } = render(<ProfilePage />)
+    const firstVisit = mountEditor()
+    const original = firstVisit.state.doc.toString()
+
+    pressKey(firstVisit, "x")
+    firstVisit.destroy()
+    unmount()
+
+    render(<ProfilePage />)
+    view = mountEditor()
+
+    expect(view.state.doc.toString()).toBe(original)
+  })
+
+  it("asks the visitor to close the tab to quit", () => {
     render(<ProfilePage />)
     const editor = mountEditor()
     view = editor
 
-    const closeTab = "This is a website. Close the tab to quit."
-
-    expect(runExCommand(editor, "q")).toBe(closeTab)
+    expect(runExCommand(editor, "q")).toBe(quitMessage)
 
     pressKey(editor, "x")
 
-    expect(runExCommand(editor, "q")).toBe(
-      "E37: No write since last change (add ! to override)"
-    )
-    expect(runExCommand(editor, "q!")).toBe(closeTab)
+    expect(runExCommand(editor, "q")).toBe(quitMessage)
+    expect(runExCommand(editor, "q!")).toBe(quitMessage)
   })
 
   it("opens a link on a primary click with the platform modifier", () => {
