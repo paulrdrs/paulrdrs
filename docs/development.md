@@ -45,7 +45,7 @@ measurements for CodeMirror's own mouse handling.
 
 - `portrait-light.png` and `portrait-dark.png`: 200×200 one-bit Atkinson
   dithers on a transparent background, with ink `#3c3836` (light) and
-  `#ebdbb2` (dark). The page and the README pick one by color scheme.
+  `#ebdbb2` (dark). The page picks one by color scheme.
 - `portrait.jpg`: the photo used for `og:image`.
 
 The dithers are generated outside the repository. Keep their size, ink

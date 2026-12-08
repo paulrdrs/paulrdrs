@@ -25,7 +25,8 @@ from it:
   definition list, headings, paragraphs, and a links `nav`. A test checks that
   it shows the document line for line, so line numbers match the editor.
 - The desktop editor starts from the document text.
-- `README.md` is generated from the document for the GitHub profile. See
+- `README.md` is generated from the document for the GitHub profile, without
+  the name and portrait, which the profile already shows. See
   [Development](./development.md).
 
 ## Rendering
