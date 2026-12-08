@@ -1,46 +1,43 @@
-# Railway Deployment
+# Deployment
 
-Railway hosts the public Next.js `web` service, PostgreSQL, a private `media`
-Bucket, and the private `notion-sync` cron service in one production
-environment. Use the nearest available European region for all resources.
+The site runs as the Cloudflare Worker `paulrdrs` (see `wrangler.jsonc`).
+Cloudflare serves the prerendered page and its assets from `dist/client`; the
+Worker only answers requests without a static file, such as unknown paths,
+which get the 404 page.
 
-## Services
+The Worker has no bindings, secrets, or environment variables.
 
-- `web`: persistent service. Its build and deployment settings are versioned in
-  `apps/web/railway.json`; it builds only `@paulrdrs/web` and starts with
-  `pnpm --filter @paulrdrs/web start`.
-- `notion-sync`: cron service. Its build and cron settings are versioned in
-  `workers/notion-sync/railway.json`; it builds only `@paulrdrs/notion-sync`,
-  runs `pnpm --filter @paulrdrs/notion-sync sync:run`, and schedules
-  `*/5 * * * *`.
-- Run `pnpm db:migrate` as the web service's pre-deploy command. Deploy the
-  web service before enabling the sync cron.
+## Workers Builds
 
-Do not set a service root directory: both services use workspace packages.
+Workers Builds deploys from GitHub. Settings in the Cloudflare dashboard:
 
-## Variables
+- Build command: `pnpm run build`
+- Deploy command: `pnpm exec wrangler deploy`
 
-Set `SITE_URL`, `DATABASE_URL`, `BUCKET_ENDPOINT`, `BUCKET_NAME`,
-`BUCKET_ACCESS_KEY_ID`, and `BUCKET_SECRET_ACCESS_KEY` on `web`. Set the same
-database and Bucket values plus `NOTION_TOKEN`, `NOTION_POSTS_DB_ID`,
-`NOTION_PHOTOGRAPHY_PROJECTS_DB_ID`, `NOTION_SOFTWARE_PROJECTS_DB_ID`,
-`NOTION_PHOTOS_DB_ID`, and `NOTION_PAGES_DB_ID` on `notion-sync`.
+Versions on the build image:
 
-Also set `DATABASE_PUBLIC_URL=${{Postgres.DATABASE_PUBLIC_URL}}` on `web` for
-local `railway run … pnpm dev`. The production web process ignores this value
-and uses private `DATABASE_URL` instead.
+- Node.js comes from `.nvmrc`. It matches the build image's preinstalled
+  default, so builds skip a Node download; update it when Cloudflare moves the
+  default.
+- pnpm comes from `packageManager` in `package.json` through Corepack. The
+  version in `pnpm-lock.yaml` does not pin it.
 
-The Bucket is private. The site is the only public media boundary through
-`/media/[id]`.
+`@cloudflare/vite-plugin` writes the deploy configuration to
+`dist/server/wrangler.json` during the build, and `wrangler deploy` reads it
+from there. Check a build locally without uploading:
 
-## Cutover
+```sh
+pnpm build
+pnpm exec wrangler deploy --dry-run
+```
 
-1. Create the Railway resources and deploy both services to Railway's generated
-   domain.
-2. Run one full sync, then verify the content routes and re-hosted media.
-3. Add the canonical custom domain in Railway and publish its records in the
-   domain registrar's DNS.
-4. Verify TLS, canonical metadata, `/robots.txt`, `/sitemap.xml`, and all
-   public routes on the canonical domain.
-5. Keep Cloudflare resources intact for rollback until the Railway deployment is
-   stable. Delete them only through a separately approved cleanup.
+## Domain
+
+`paulrdrs.com` is managed in Cloudflare. Attach it to the Worker as a custom
+domain in the dashboard (Workers & Pages → `paulrdrs` → Settings → Domains &
+Routes).
+
+## Compatibility
+
+`compatibility_date` in `wrangler.jsonc` enables Node.js compatibility by
+default, which the server bundle needs.

@@ -1,121 +1,87 @@
 # Architecture
 
-This is a pnpm workspace with four application and shared packages:
-
-- `apps/web` (`@paulrdrs/web`) is the public Next.js application, deployed as
-  the Railway `web` service.
-- `workers/notion-sync` (`@paulrdrs/notion-sync`) is the private Railway cron
-  command that reads Notion and writes content to PostgreSQL and a Bucket.
-- `packages/content` (`@paulrdrs/content`) owns runtime-neutral normalized block
-  trees and shared content contracts.
-- `packages/database` (`@paulrdrs/database`) owns the Drizzle schema,
-  configuration, migration history, and generation tooling. It depends on
-  `@paulrdrs/content` for persisted content types.
-
-The web app reads PostgreSQL and proxies media from the private Railway Bucket.
-Notion is never on the
-visitor request path, and there is no dashboard or authenticated surface.
+paulrdrs.com is a single "about me" page. It looks like a vim buffer named
+`about.md`, in the gruvbox palette. On desktop the buffer is a real editor with
+vim keys; edits stay in the visitor's browser and reset on reload.
 
 ## Stack
 
-- Next.js App Router with React and TypeScript.
-- pnpm for package management.
-- Tailwind CSS for styling.
-- Vitest for tests.
-- Drizzle ORM with Railway PostgreSQL for durable data.
-- Railway Bucket for private, S3-compatible media storage.
-- A separate Railway cron service runs the Notion sync every five minutes.
-- `@notionhq/client` for reading the Notion content databases during sync.
+- [TanStack Start](https://tanstack.com/start) on Vite, with React 19. React
+  only renders HTML at build time.
+- Tailwind CSS 4 for styling, with theme tokens in `src/styles.css`.
+- CodeMirror 6 and `@replit/codemirror-vim` for the desktop editor.
+- Cloudflare Workers through `@cloudflare/vite-plugin`. See
+  [Deployment](./deployment.md).
 
-## Source Files
+## One Source Of Content
 
-Application and package code uses `.ts` and `.tsx`. Plain JavaScript is not
-allowed unless an unavoidable tool configuration has no TypeScript form. Those
-narrow exceptions are documented directly in `.gitignore`, which prevents
-accidental JavaScript additions during normal Git workflows.
+`src/profile.ts` holds every fact, paragraph, and link. Everything else derives
+from it:
 
-Dependency versions are pinned exactly. Add or update dependencies with `pnpm`
-so the workspace's `save-exact=true` configuration writes exact versions instead
-of semver ranges.
+- `src/about/aboutDocument.ts` turns the profile into the `about.md` text:
+  front matter, heading, portrait line, paragraphs, and links.
+- `src/components/StaticBuffer.tsx` renders the same lines as semantic HTML: a
+  definition list, headings, paragraphs, and a links `nav`. A test checks that
+  it shows the document line for line, so line numbers match the editor.
+- The desktop editor starts from the document text.
+- `README.md` is generated from the document for the GitHub profile. See
+  [Development](./development.md).
 
-## Data Domains
+## Rendering
 
-- Content: posts, photography projects, software projects, photos, keyed pages,
-  photography-project/photo relationships,
-  and media metadata, synced from Notion and keyed by `notionPageId`.
-- Analytics: not collected by the application.
-- Site settings: top navigation visibility (defaults when unset).
+The build prerenders `/` to static HTML (`prerender: { enabled: true }` in
+`vite.config.ts`). The browser never hydrates React:
 
-## Public Routes
+- `src/client.ts` replaces TanStack Start's default client entry. It loads the
+  editor only when the page has the static buffer and the device matches
+  `(pointer: fine) and (min-width: 768px)`. Phones and tablets run nothing
+  else.
+- `src/editor/mountEditor.ts` finds the prerendered elements by the ids in
+  `src/editor/pageElements.ts`, creates the editor, and updates the status
+  line DOM directly.
+- Unknown paths render `src/components/NotFoundPage.tsx` with a 404 status.
+  It has no buffer, so it never loads the editor.
 
-- `/`
-- `/blog`
-- `/blog/[slug]`
-- `/blog/tag/[tag]`
-- `/photography`
-- `/photography/[slug]`
-- `/software`
-- `/software/[slug]`
-- `/store`
-- `/contact`
-- `/photo`
-- `/photo/[slug]`
-- `/media/[id]`
-- `/robots.txt`
-- `/sitemap.xml`
+The status line (`src/components/StatusLine.tsx`) is rendered once with the
+initial status. Its labels and colors come from `src/editor/editorStatus.ts`,
+which the editor also uses to update it.
 
-The `/store` route is intentionally minimal for now.
+## Desktop Editor
 
-## Synchronization Boundary
+`src/editor/aboutEditor.ts` configures CodeMirror:
 
-The sync service has no public route or custom domain. Every five minutes
-Railway starts one parameterless Node command. It constructs its Notion,
-PostgreSQL, and Bucket dependencies from environment variables, acquires a
-PostgreSQL advisory lock, and runs posts, photography projects, software
-projects, photos, and pages in order. Stages retry transient failures; a failed
-run exits non-zero and the next cron run retries the full idempotent sync.
+- Vim keys, line numbers, the active line, history, and line wrapping.
+- Markdown with YAML front matter, highlighted with gruvbox colors.
+- The portrait line shows the dithered image until that line is edited. The
+  cursor cannot rest inside the hidden markdown.
+- Ex commands are jokes: `:w`, `:wq`, and `:x` report a read-only file, and
+  `:q` asks the visitor to close the tab.
+- A plain click on a link URL opens it. Anywhere on a link, Cmd+click on Apple
+  platforms or Ctrl+click elsewhere opens it too, and so does `gx` in normal
+  mode. Other clicks place the cursor.
+- Messages and the `:` prompt appear in the command line under the status
+  line. The command line is empty, and takes no space, otherwise.
+- A hint in the status line explains `i` and `Esc` until the first key press.
 
-The web and cron services deploy independently. HTTP ingress and webhooks for
-the sync service are out of scope.
-
-Posts, Photography Projects, and Software Projects derive their preview and
-detail hero from the first image
-block in the Notion page body. The sync rehosts that image, stores its media ID
-on the content row, and removes the block from the normalized body to prevent a
-duplicate image on detail pages. No Notion `Cover` property or page-level cover
-participates in this flow.
-
-The Notion Home page contains up to three ordered native page links or linked
-page mentions targeting published Posts, Photography Projects, or Software
-Projects. Page sync resolves those Notion identities to PostgreSQL
-content identities and stores them in `pages.metadata.featuredContent`; the Home
-body is not rendered. This keeps the homepage curated while the Blog,
-Photography, and Software routes remain full archives. Invalid Home selections
-preserve the last valid
-page row instead of partially updating its configuration.
-
-There are no authenticated routes. Content editing happens in Notion (see
-[Auth](./auth.md)).
-
-## Content Safety
-
-Long-form content is the Notion block tree rendered by a custom React block
-renderer over a fixed whitelist of block types. There is no raw HTML and no
-`dangerouslySetInnerHTML`, so React escapes all text; only re-hosted image URLs
-are emitted. See [Content](./content.md).
-
-Components should keep styling internal or expose semantic props such as
-`variant` or `size`; avoid raw style or class props on reusable components.
+When the editor mounts, the static buffer stays in the accessibility tree with
+`sr-only`, and its links leave the Tab order, so screen readers keep the page's
+headings and links.
 
 ## Presentation
 
-The public site uses semantic Tailwind theme tokens for canvas, surface, text,
-muted text, rules, and accent color. Light and dark palettes follow the
-visitor's operating-system preference.
+- Gruvbox light and dark palettes follow the visitor's operating-system
+  preference. Use the theme tokens (`bg`, `fg`, `aqua`, and so on) rather than
+  raw colors.
+- The font is JetBrains Mono, self-hosted through `@fontsource-variable`.
+- The static buffer and the editor share one geometry: a `5ch` gutter that
+  includes `0.5rem` of padding, and up to `72ch` of text plus `1rem` of right
+  padding. Change both together, or the text shifts when the editor loads.
+- The buffer sits on the left, as in a terminal, and the status line spans the
+  full width.
+- Animations respect `prefers-reduced-motion`.
 
 ### Spacing Scale
 
-Padding, margin, and gap utilities must use only Tailwind spacing values `1`,
-`2`, `4`, `8`, `12`, or `16`. Use `mx-auto` when centering a constrained shell.
-Do not introduce raw CSS spacing, arbitrary spacing utilities, negative spacing,
-or additional scale values.
+Padding, margin, and gap utilities use only Tailwind spacing values `1`, `2`,
+`4`, `8`, `12`, or `16`. The CodeMirror theme is CSS in TypeScript; it uses the
+matching `rem` values (`0.5rem` for `2`, `1rem` for `4`).

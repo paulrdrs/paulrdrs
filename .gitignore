@@ -5,18 +5,10 @@ node_modules
 # testing
 coverage
 
-# vercel
-.vercel
-
-# next.js
-.next
-out
-next-env.d.ts
-
-# cloudflare / opennext
-.open-next
+# tanstack start / cloudflare
+.tanstack
 .wrangler
-cloudflare-env.d.ts
+worker-configuration.d.ts
 
 # production
 build
@@ -52,13 +44,11 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 # typescript
 *.tsbuildinfo
 
-# JavaScript source is not part of this TypeScript-first codebase. The one
-# exception is the Next.js PostCSS configuration, which has no TypeScript form.
+# JavaScript source is not part of this TypeScript-first codebase.
 *.js
 *.jsx
 *.cjs
 *.mjs
-!apps/web/postcss.config.mjs
 
 # editor directories and files
 .vscode/*
@@ -87,4 +77,3 @@ lerna-debug.log*
 *.tar.gz
 *.tgz
 *.log
-.cf-deploy.env

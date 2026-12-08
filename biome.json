@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.4.16/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -11,11 +11,9 @@
       "**",
       "!**/*.d.ts",
       "!node_modules",
-      "!**/.next",
-      "!**/.open-next",
       "!dist",
-      "!build",
-      "!packages/database/drizzle"
+      "!src/routeTree.gen.ts",
+      "!README.md"
     ]
   },
   "formatter": {
@@ -34,7 +32,7 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "a11y": "off",
       "complexity": {
         "noExcessiveCognitiveComplexity": "error"
@@ -52,7 +50,7 @@
         "useExplicitLengthCheck": "error"
       },
       "nursery": {
-        "useSortedClasses": "warn"
+        "useTailwindSortedClasses": "warn"
       },
       "suspicious": {
         "noConstEnum": "error",
@@ -61,7 +59,6 @@
       }
     },
     "domains": {
-      "next": "recommended",
       "react": "recommended"
     }
   },
@@ -79,16 +76,9 @@
   "overrides": [
     {
       "includes": [
-        "apps/web/src/app/**/page.tsx",
-        "apps/web/src/app/layout.tsx",
-        "apps/web/src/app/robots.ts",
-        "apps/web/src/app/sitemap.ts",
         "commitlint.config.ts",
-        "packages/database/drizzle.config.ts",
-        "apps/web/next.config.ts",
-        "apps/web/postcss.config.mjs",
-        "apps/web/vitest.config.ts",
-        "workers/notion-sync/vitest.config.ts"
+        "vite.config.ts",
+        "vitest.config.ts"
       ],
       "linter": {
         "rules": {

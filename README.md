@@ -1,7 +1,23 @@
-# Hey 👋
+---
+role: Software Engineer
+location: Porto, Portugal
+stack: TypeScript, React, React Native
+tinkering: Rust, Go
+---
 
-I'm Paulo Rodrigues, a software developer from Portugal 🇵🇹. 
+# Paulo Rodrigues
 
-I mainly work with the Node.js ecosystem, though I've been dabbling in Rust and Go lately.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/portrait-dark.png">
+  <img alt="Dithered black-and-white portrait of Paulo Rodrigues" height="200" src="public/portrait-light.png" width="200">
+</picture>
 
-Outside of programming, I enjoy reading, photography, and spending time with my family.
+Hey, I'm Paulo. I enjoy building software, especially the small details that make it fast and a joy to use.
+
+Away from the keyboard, I read, take photographs, and spend time with my family.
+
+## Links
+
+- [GitHub](https://github.com/paulrdrs)
+- [LinkedIn](https://www.linkedin.com/in/paulrdrs)
+- [Instagram](https://instagram.com/paulrdrs)
