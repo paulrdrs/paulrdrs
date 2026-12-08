@@ -50,3 +50,18 @@ measurements for CodeMirror's own mouse handling.
 
 The dithers are generated outside the repository. Keep their size, ink
 colors, and transparent background if you replace them.
+
+## Favicon
+
+The favicon is the `~` vim shows on empty lines, drawn on a 16×16 pixel grid
+in gruvbox dark colors: a `#ebdbb2` tilde on a `#282828` square with stepped
+corners. `public/` holds it three ways:
+
+- `favicon.svg`: the grid as paths, for browsers that take SVG icons.
+- `favicon.ico`: 16, 32, and 48 pixel PNGs, for the rest and for
+  `/favicon.ico` requests.
+- `apple-touch-icon.png`: 180×180 with square corners, since iOS rounds them
+  itself and shows transparency as black.
+
+Like the portraits, they are generated outside the repository. Keep the three
+in step and on the pixel grid if you change the design.

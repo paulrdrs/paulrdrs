@@ -150,9 +150,13 @@ const gruvboxTheme = EditorView.theme({
     color: "var(--color-bg) !important",
     outline: "none !important"
   },
+  // Unfocused, vim's block cursor turns hollow. The outline is drawn inside
+  // the cursor box, because at the start of a line the line-number gutter
+  // would cover an outline drawn outside it.
   "&:not(.cm-focused) .cm-fat-cursor": {
     background: "none !important",
-    outline: "1px solid var(--color-fg) !important"
+    outline: "1px solid var(--color-fg) !important",
+    outlineOffset: "-1px"
   },
   ".cm-cursor": { borderLeftColor: "var(--color-fg)" },
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
