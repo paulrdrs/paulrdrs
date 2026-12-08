@@ -77,6 +77,30 @@ describe("mountEditor", () => {
     expect(view.contentDOM).toHaveAccessibleDescription(insertHint)
   })
 
+  it("gives the portrait its src only inside its picture", () => {
+    // A src set on an image outside a <picture> starts loading at once, so
+    // dark mode would download the light portrait too.
+    const parentsWhenSourced: (string | undefined)[] = []
+    const srcSetter = Object.getOwnPropertyDescriptor(
+      HTMLImageElement.prototype,
+      "src"
+    )?.set
+    vi.spyOn(HTMLImageElement.prototype, "src", "set").mockImplementation(
+      function (this: HTMLImageElement, value: string) {
+        parentsWhenSourced.push(this.parentElement?.tagName)
+        srcSetter?.call(this, value)
+      }
+    )
+
+    render(<ProfilePage />)
+    view = mountEditor()
+
+    expect(parentsWhenSourced).not.toHaveLength(0)
+    expect(parentsWhenSourced.every((tagName) => tagName === "PICTURE")).toBe(
+      true
+    )
+  })
+
   it("keeps the static page for screen readers, out of the Tab order", () => {
     render(<ProfilePage />)
     view = mountEditor()

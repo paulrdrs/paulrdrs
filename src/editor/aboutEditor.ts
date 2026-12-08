@@ -210,10 +210,13 @@ class PortraitWidget extends WidgetType {
     image.alt = this.portrait.alt
     image.className = "pixelated"
     image.height = this.portrait.height
-    image.src = this.portrait.lightSrc
     image.width = this.portrait.width
 
+    // The image joins the picture before it gets a src: a src set on an image
+    // outside a picture starts loading at once, so dark mode would download
+    // the light portrait as well as the dark one.
     picture.append(darkSource, image)
+    image.src = this.portrait.lightSrc
     return picture
   }
 }
